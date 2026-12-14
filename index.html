@@ -218,6 +218,9 @@ function finish(g){
 const pips=n=>`<div class="pips" aria-hidden="true">${[0,1,2,3,4,5,6,7,8].map(i=>({1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[n]||[]).includes(i)?'<b></b>':'<span></span>').join('')}</div>`;
 
 /* ---------- Mesa ---------- */
+const MODOS={trad:'Tradicional',full:'Con todo'};
+const full=g=>g.mode!=='trad';
+
 function rMesa(){
   const el=$('#v-mesa'),g=game();
   if(!g){
@@ -239,7 +242,7 @@ function rMesa(){
       <div class="prog"><i style="width:${Math.min(100,s[t]/g.meta*100)}%"></i></div>
     </div>`;
   const tour=g.tid&&S.tours.find(t=>t.id===g.tid);
-  el.innerHTML=`<div class="mesa-top"><div><h1>A ${g.meta} puntos</h1><div class="muted small">${tour?esc(tour.name)+' · ':''}Mano ${g.hands.length+(g.done?0:1)} · ${fmtDate(g.date)}</div></div>
+  el.innerHTML=`<div class="mesa-top"><div><h1>A ${g.meta} puntos</h1><div class="muted small">${MODOS[g.mode||'full']} · ${tour?esc(tour.name)+' · ':''}Mano ${g.hands.length+(g.done?0:1)} · ${fmtDate(g.date)}</div></div>
     <button class="btn alt sm" id="b-new">Nueva partida</button></div>
     <div class="tile">${half(0)}<div class="bar"></div>${half(1)}<div class="pin"></div></div>
     ${g.done?`<div class="banner"><div><h2>¡${esc(g.teams[g.winner].name)} ganó ${s[g.winner]} a ${s[1-g.winner]}!${g.pollona?'<span class="pollo">Pollona</span>':''}</h2>
@@ -273,8 +276,8 @@ function handSheet(w0,m0){
     <div id="h-n" ${mode==='t'?'hidden':''}><label>¿Quién dominó?</label><div class="seg" id="h-w"><button data-w="0" class="${w===0?'on':''}">${esc(g.teams[0].name)}</button><button data-w="1" class="${w===1?'on':''}">${esc(g.teams[1].name)}</button></div>
       <label for="h-pts">Puntos de las fichas que quedaron</label><input type="number" id="h-pts" inputmode="numeric" min="0" max="168" placeholder="Ej. 32">
       <div class="quick">${[10,15,20,25,30,40,50].map(n=>`<button type="button" data-q="${n}">${n}</button>`).join('')}</div>
-      <label class="chk"><input type="checkbox" id="h-cap"> Capicúa <span>+${S.settings.cap}</span></label>
-      <label class="chk"><input type="checkbox" id="h-pase"> Pase corrido <span>+${S.settings.pase}</span></label></div>
+      ${full(g)?`<label class="chk"><input type="checkbox" id="h-cap"> Capicúa <span>+${S.settings.cap}</span></label>
+      <label class="chk"><input type="checkbox" id="h-pase"> Pase corrido <span>+${S.settings.pase}</span></label>`:''}</div>
     <div id="h-t" ${mode==='t'?'':'hidden'}><p class="note">Cuenta los puntos que le quedan a cada pareja. Gana la que tenga menos y se lleva todos los puntos de la mesa.</p>
       <div class="two"><div><label for="h-a">${esc(g.teams[0].name)}</label><input type="number" id="h-a" inputmode="numeric" min="0"></div>
       <div><label for="h-b">${esc(g.teams[1].name)}</label><input type="number" id="h-b" inputmode="numeric" min="0"></div></div></div>
@@ -283,8 +286,8 @@ function handSheet(w0,m0){
     <div class="foot"><button class="btn alt" id="h-x">Cancelar</button><button class="btn" id="h-ok">Anotar</button></div>`,()=>{
     const v=id=>Math.max(0,parseInt($(id).value,10)||0);
     const calc=()=>{
-      if(mode==='n'){const t=v('#h-pts')+($('#h-cap').checked?S.settings.cap:0)+($('#h-pase').checked?S.settings.pase:0);
-        $('#h-lbl').textContent='Para '+g.teams[w].name;$('#h-tot').textContent='+'+t;return{w,tot:t,cap:$('#h-cap').checked,pase:$('#h-pase').checked}}
+      if(mode==='n'){const t=v('#h-pts')+(!!$('#h-cap')?.checked?S.settings.cap:0)+(!!$('#h-pase')?.checked?S.settings.pase:0);
+        $('#h-lbl').textContent='Para '+g.teams[w].name;$('#h-tot').textContent='+'+t;return{w,tot:t,cap:!!$('#h-cap')?.checked,pase:!!$('#h-pase')?.checked}}
       const a=v('#h-a'),b=v('#h-b'),ww=a===b?-1:a<b?0:1;
       $('#h-lbl').textContent=ww<0?'Empate: nadie anota':'Para '+g.teams[ww].name;$('#h-tot').textContent=ww<0?'0':'+'+(a+b);
       return{w:ww,tot:ww<0?0:a+b,tr:true,a,b}};
@@ -305,18 +308,24 @@ function handSheet(w0,m0){
 
 function newSheet(pre){
   const last=game()||[...S.games].reverse()[0];
-  const base=pre||(last?{teams:last.teams.map(t=>({name:t.name,p:[...t.p]})),meta:last.meta}:{teams:[{name:'Nosotros',p:['','']},{name:'Ellos',p:['','']}],meta:S.settings.meta});
-  const opt=sel=>`<option value="">— Sin nombre —</option>`+S.players.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('');
+  const base=pre||(last?{teams:last.teams.map(t=>({name:t.name,p:[...t.p]})),meta:last.meta,mode:last.mode}:{teams:[{name:'Nosotros',p:['','']},{name:'Ellos',p:['','']}],meta:S.settings.meta});
+  let mode=base.mode||S.settings.mode||'trad';
+  const opt=sel=>`<option value="">Jugador</option>`+S.players.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('');
   const team=t=>`<label for="n-t${t}">Pareja ${t+1}</label><input type="text" id="n-t${t}" value="${esc(base.teams[t].name)}" maxlength="24">
     <div class="two" style="margin-top:8px"><select id="n-p${t}a" aria-label="Jugador 1 de la pareja ${t+1}">${opt(base.teams[t].p[0])}</select><select id="n-p${t}b" aria-label="Jugador 2 de la pareja ${t+1}">${opt(base.teams[t].p[1])}</select></div>`;
   const metas=[100,150,200,250];
-  open(`<h2>Nueva partida</h2>${team(0)}${team(1)}
+  open(`<h2>Nueva partida</h2>
+    <label style="margin-top:0">Modalidad</label><div class="seg" id="n-mo">${Object.entries(MODOS).map(([k,v])=>`<button data-mo="${k}" class="${k===mode?'on':''}">${v}</button>`).join('')}</div>
+    <p class="note" id="n-mo-d"></p>
+    ${team(0)}${team(1)}
     ${S.players.length?'':'<p class="note">Agrega jugadores en la pestaña Jugadores para guardar sus estadísticas.</p>'}
     <label>¿A cuánto se juega?</label><div class="seg" id="n-m">${metas.map(m=>`<button data-m="${m}" class="${m===base.meta?'on':''}">${m}</button>`).join('')}</div>
     <label for="n-mc">Otro puntaje</label><input type="number" id="n-mc" inputmode="numeric" min="20" placeholder="Ej. 300" value="${metas.includes(base.meta)?'':base.meta}">
     <div class="err" id="n-err"></div>
     <div class="foot"><button class="btn alt" id="n-x">Cancelar</button><button class="btn" id="n-ok">Empezar</button></div>`,()=>{
     let meta=base.meta;
+    const desc=()=>{$('#n-mo-d').textContent=mode==='trad'?'Solo los puntos de cada mano. Sin capicúa ni pase corrido.':`Con capicúa (+${S.settings.cap}) y pase corrido (+${S.settings.pase}).`};desc();
+    $('#n-mo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.mo;$('#n-mo').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));desc()});
     $('#n-m').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;meta=+b.dataset.m;$('#n-mc').value='';$('#n-m').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
     $('#n-mc').addEventListener('input',()=>$('#n-m').querySelectorAll('button').forEach(x=>x.classList.remove('on')));
     $('#n-x').onclick=close;
@@ -324,7 +333,7 @@ function newSheet(pre){
       const ps=['#n-p0a','#n-p0b','#n-p1a','#n-p1b'].map(s=>$(s).value).filter(Boolean);
       if(new Set(ps).size!==ps.length){$('#n-err').textContent='Un jugador no puede estar dos veces en la mesa.';return}
       const m=parseInt($('#n-mc').value,10)||meta;
-      const g={id:uid(),date:Date.now(),meta:m,hands:[],done:false,tid:pre?.tid||null,
+      const g={id:uid(),date:Date.now(),meta:m,mode,hands:[],done:false,tid:pre?.tid||null,
         teams:[0,1].map(t=>({name:$('#n-t'+t).value.trim()||['Nosotros','Ellos'][t],p:[$(`#n-p${t}a`).value,$(`#n-p${t}b`).value]}))};
       S.games.push(g);S.cur=g.id;saveGame(g);saveMeta();close();location.hash='mesa';render();
     };
@@ -433,9 +442,10 @@ function rSet(){
   const s=S.settings;
   $('#v-ajustes').innerHTML=`<h1 style="font-size:clamp(30px,5vw,44px)">Ajustes</h1><p class="muted">Las reglas de tu mesa. Aplican a las manos que anotes de aquí en adelante.</p>
   <div class="panel" style="margin-top:16px;max-height:none">
+    <label>Modalidad por defecto</label><div class="seg" id="a-mo">${Object.entries(MODOS).map(([k,v])=>`<button data-mo="${k}" class="${k===(s.mode||'trad')?'on':''}">${v}</button>`).join('')}</div>
     <label for="a-m">Puntaje para ganar</label><input type="number" id="a-m" inputmode="numeric" min="20" value="${s.meta}">
-    <label for="a-c">Bono por capicúa</label><input type="number" id="a-c" inputmode="numeric" min="0" value="${s.cap}">
-    <label for="a-p">Bono por pase corrido</label><input type="number" id="a-p" inputmode="numeric" min="0" value="${s.pase}">
+    <label for="a-c">Bono por capicúa (modalidad Con todo)</label><input type="number" id="a-c" inputmode="numeric" min="0" value="${s.cap}">
+    <label for="a-p">Bono por pase corrido (modalidad Con todo)</label><input type="number" id="a-p" inputmode="numeric" min="0" value="${s.pase}">
     <p class="note">Tranque: gana la pareja con menos puntos en la mano y se lleva la suma de toda la mesa. Si empatan, la mano se repite. Pollona: ganar sin que el contrario anote.</p>
     <div class="foot"><button class="btn" id="a-ok">Guardar</button></div>
   </div>
@@ -475,7 +485,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='b-tranque')handSheet(0,'t');
   else if(b.id==='b-share')shareSheet();
   else if(b.id==='b-undo'){const g=game();if(g&&g.hands.length){g.hands.pop();finish(g);saveGame(g);render();toast('Última mano borrada')}}
-  else if(b.id==='b-rev'){const g=game();newSheet({teams:g.teams.map(t=>({name:t.name,p:[...t.p]})),meta:g.meta})}
+  else if(b.id==='b-rev'){const g=game();newSheet({teams:g.teams.map(t=>({name:t.name,p:[...t.p]})),meta:g.meta,mode:g.mode})}
   else if(d.del!=null){const g=game(),i=+d.del;
     if(pend!==b){pend=b;b.textContent='¿?';b.setAttribute('aria-label','Toca otra vez para borrar');setTimeout(()=>{if(pend===b){pend=null;render()}},2500);return}
     pend=null;g.hands.splice(i,1);finish(g);saveGame(g);render();toast('Mano borrada')}
@@ -484,13 +494,14 @@ document.addEventListener('click',e=>{
     pend=null;S.games=S.games.filter(g=>g.id!==d.gdel);if(S.cur===d.gdel)S.cur=null;put('g_'+d.gdel,null);saveMeta();render()}
   else if(d.pdel){S.players=S.players.filter(p=>p.id!==d.pdel);saveMeta();render()}
   else if(b.id==='t-new')tourSheet();
+  else if(d.mo&&b.closest('#a-mo')){b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}
   else if(d.play){const[tid,i,j]=d.play.split(':');const t=S.tours.find(x=>x.id===tid);
-    const g={id:uid(),date:Date.now(),meta:S.settings.meta,hands:[],done:false,tid,pairIx:[+i,+j],teams:[+i,+j].map(k=>({name:t.pairs[k].name,p:[...t.pairs[k].p]}))};
+    const g={id:uid(),date:Date.now(),meta:S.settings.meta,mode:S.settings.mode||'trad',hands:[],done:false,tid,pairIx:[+i,+j],teams:[+i,+j].map(k=>({name:t.pairs[k].name,p:[...t.pairs[k].p]}))};
     S.games.push(g);S.cur=g.id;saveGame(g);saveMeta();location.hash='mesa';render()}
   else if(d.tdel){if(pend!==b){pend=b;b.textContent='¿Seguro?';setTimeout(()=>{if(pend===b){pend=null;render()}},2500);return}
     pend=null;S.tours=S.tours.filter(t=>t.id!==d.tdel);put('t_'+d.tdel,null);render()}
   else if(b.id==='a-ok'){const v=(id,min)=>Math.max(min,parseInt($(id).value,10)||0);
-    S.settings={meta:v('#a-m',20),cap:v('#a-c',0),pase:v('#a-p',0)};saveMeta();toast('Ajustes guardados')}
+    S.settings={meta:v('#a-m',20),cap:v('#a-c',0),pase:v('#a-p',0),mode:$('#a-mo .on')?.dataset.mo||'trad'};saveMeta();toast('Ajustes guardados')}
 });
 document.addEventListener('submit',e=>{if(e.target.id!=='pl-f')return;e.preventDefault();const n=$('#pl-n').value.trim();if(!n)return;
   S.players.push({id:uid(),name:n});saveMeta();render();$('#pl-n').focus()});
