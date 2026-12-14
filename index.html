@@ -170,6 +170,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
 const LS='forchue.v1';
+const VER='6';
 
 let S={settings:{meta:200,cap:25,pase:25},players:[],games:[],tours:[],cur:null};
 try{const j=localStorage.getItem(LS);if(j)S=Object.assign(S,JSON.parse(j))}catch(e){}
@@ -469,7 +470,8 @@ function rSet(){
     <p class="note">Tranque: gana la pareja con menos puntos en la mano y se lleva la suma de toda la mesa. Si empatan, la mano se repite. Pollona: ganar sin que el contrario anote.</p>
     <div class="foot"><button class="btn" id="a-ok">Guardar</button></div>
   </div>
-  <p class="sample">Tus partidas se guardan en este teléfono y funcionan sin internet.</p>`;
+  <p class="sample">Tus partidas se guardan en este teléfono y funcionan sin internet.</p>
+  <div class="row" style="margin-top:14px"><button class="btn alt sm" id="a-upd">Buscar actualización</button><span class="muted small">Versión ${VER}</span></div>`;
 }
 
 /* ---------- Demo ---------- */
@@ -514,6 +516,7 @@ document.addEventListener('click',e=>{
     pend=null;S.games=S.games.filter(g=>g.id!==d.gdel);if(S.cur===d.gdel)S.cur=null;put('g_'+d.gdel,null);saveMeta();render()}
   else if(d.pdel){S.players=S.players.filter(p=>p.id!==d.pdel);saveMeta();render()}
   else if(b.id==='t-new')tourSheet();
+  else if(b.id==='a-upd'){toast('Buscando…');window.forchueUpdate?window.forchueUpdate():location.reload()}
   else if(d.mo&&b.closest('#a-mo')){b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}
   else if(d.play){const[tid,i,j]=d.play.split(':');const t=S.tours.find(x=>x.id===tid);
     const g={id:uid(),date:Date.now(),meta:S.settings.meta,mode:S.settings.mode||'trad',hands:[],done:false,tid,pairIx:[+i,+j],teams:[+i,+j].map(k=>({name:t.pairs[k].name,p:[...t.pairs[k].p]}))};
@@ -527,7 +530,17 @@ document.addEventListener('submit',e=>{if(e.target.id!=='pl-f')return;e.preventD
   S.players.push({id:uid(),name:n});saveMeta();render();$('#pl-n').focus()});
 
 render();
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+/* auto-update: check on open and whenever the app comes back to the screen; reload once a new version takes over */
+if('serviceWorker' in navigator){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    const chk=()=>reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+    setInterval(chk,15*60*1000);
+    window.forchueUpdate=async()=>{await chk();if(reg.waiting)reg.waiting.postMessage('skip');setTimeout(()=>location.reload(),800)};
+  }).catch(()=>{});
+}
 }
 </script>
 </body>
