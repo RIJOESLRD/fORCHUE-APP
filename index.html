@@ -236,7 +236,7 @@ function rMesa(){
   const half=t=>`<div class="half ${lead===t?'lead':''}">
       ${pips(t?3:5)}
       <div class="tname">${esc(g.teams[t].name)}</div>
-      <div class="tplay">${g.teams[t].p.filter(Boolean).map(id=>esc(pname(id))).join(' y ')}</div>
+      <div class="tplay">${(j=>j===g.teams[t].name?'':esc(j))(g.teams[t].p.filter(Boolean).map(pname).join(' y '))}</div>
       <div class="score" aria-label="${esc(g.teams[t].name)}: ${s[t]} puntos">${s[t]}</div>
       <div class="need">${g.done?(g.winner===t?'Ganó':'Perdió'):`Le faltan ${Math.max(0,g.meta-s[t])}`}</div>
       <div class="prog"><i style="width:${Math.min(100,s[t]/g.meta*100)}%"></i></div>
@@ -306,35 +306,55 @@ function handSheet(w0,m0){
   });
 }
 
+function pid(name){
+  name=(name||'').trim().replace(/\s+/g,' ');if(!name)return'';
+  let p=S.players.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(!p){p={id:uid(),name};S.players.push(p)}
+  return p.id;
+}
+const joinNames=(a,b)=>[a,b].map(x=>(x||'').trim()).filter(Boolean).join(' y ');
+const plist=()=>`<datalist id="n-pl">${S.players.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`;
+function autoPair(ids){
+  /* team-name field follows the two player fields until the person types their own name */
+  ids.forEach(([t,a,b,def])=>{
+    const tn=$(t),pa=$(a),pb=$(b);
+    let manual=tn.value.trim()&&tn.value.trim()!==joinNames(pa.value,pb.value)&&tn.value.trim()!==def;
+    const sync=()=>{if(!manual)tn.value=joinNames(pa.value,pb.value)||def};
+    pa.addEventListener('input',sync);pb.addEventListener('input',sync);
+    tn.addEventListener('input',()=>{manual=!!tn.value.trim();if(!manual)sync()});
+    sync();
+  });
+}
 function newSheet(pre){
   const last=game()||[...S.games].reverse()[0];
-  const base=pre||(last?{teams:last.teams.map(t=>({name:t.name,p:[...t.p]})),meta:last.meta,mode:last.mode}:{teams:[{name:'Nosotros',p:['','']},{name:'Ellos',p:['','']}],meta:S.settings.meta});
+  const base=pre||(last?{teams:last.teams.map(t=>({name:t.name,p:[...t.p]})),meta:last.meta,mode:last.mode}:{teams:[{name:'',p:['','']},{name:'',p:['','']}],meta:S.settings.meta});
   let mode=base.mode||S.settings.mode||'trad';
-  const opt=sel=>`<option value="">Jugador</option>`+S.players.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('');
-  const team=t=>`<label for="n-t${t}">Pareja ${t+1}</label><input type="text" id="n-t${t}" value="${esc(base.teams[t].name)}" maxlength="24">
-    <div class="two" style="margin-top:8px"><select id="n-p${t}a" aria-label="Jugador 1 de la pareja ${t+1}">${opt(base.teams[t].p[0])}</select><select id="n-p${t}b" aria-label="Jugador 2 de la pareja ${t+1}">${opt(base.teams[t].p[1])}</select></div>`;
+  const nm=id=>id&&P(id)?P(id).name:'';
+  const team=t=>`<label for="n-t${t}">Pareja ${t+1}</label><input type="text" id="n-t${t}" value="${esc(base.teams[t].name)}" maxlength="40" placeholder="Se llena con los nombres">
+    <div class="two" style="margin-top:8px"><input type="text" id="n-p${t}a" list="n-pl" value="${esc(nm(base.teams[t].p[0]))}" maxlength="20" placeholder="Jugador 1" aria-label="Jugador 1 de la pareja ${t+1}" autocapitalize="words" autocomplete="off"><input type="text" id="n-p${t}b" list="n-pl" value="${esc(nm(base.teams[t].p[1]))}" maxlength="20" placeholder="Jugador 2" aria-label="Jugador 2 de la pareja ${t+1}" autocapitalize="words" autocomplete="off"></div>`;
   const metas=[100,150,200,250];
   open(`<h2>Nueva partida</h2>
     <label style="margin-top:0">Modalidad</label><div class="seg" id="n-mo">${Object.entries(MODOS).map(([k,v])=>`<button data-mo="${k}" class="${k===mode?'on':''}">${v}</button>`).join('')}</div>
     <p class="note" id="n-mo-d"></p>
-    ${team(0)}${team(1)}
-    ${S.players.length?'':'<p class="note">Agrega jugadores en la pestaña Jugadores para guardar sus estadísticas.</p>'}
+    ${team(0)}${team(1)}${plist()}
+    <p class="note">Escribe los jugadores y el nombre de la pareja se arma solo. Si quieres otro nombre, cámbialo arriba.</p>
     <label>¿A cuánto se juega?</label><div class="seg" id="n-m">${metas.map(m=>`<button data-m="${m}" class="${m===base.meta?'on':''}">${m}</button>`).join('')}</div>
     <label for="n-mc">Otro puntaje</label><input type="number" id="n-mc" inputmode="numeric" min="20" placeholder="Ej. 300" value="${metas.includes(base.meta)?'':base.meta}">
     <div class="err" id="n-err"></div>
     <div class="foot"><button class="btn alt" id="n-x">Cancelar</button><button class="btn" id="n-ok">Empezar</button></div>`,()=>{
     let meta=base.meta;
+    autoPair([['#n-t0','#n-p0a','#n-p0b','Nosotros'],['#n-t1','#n-p1a','#n-p1b','Ellos']]);
     const desc=()=>{$('#n-mo-d').textContent=mode==='trad'?'Solo los puntos de cada mano. Sin capicúa ni pase corrido.':`Con capicúa (+${S.settings.cap}) y pase corrido (+${S.settings.pase}).`};desc();
     $('#n-mo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.mo;$('#n-mo').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));desc()});
     $('#n-m').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;meta=+b.dataset.m;$('#n-mc').value='';$('#n-m').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
     $('#n-mc').addEventListener('input',()=>$('#n-m').querySelectorAll('button').forEach(x=>x.classList.remove('on')));
     $('#n-x').onclick=close;
     $('#n-ok').onclick=()=>{
-      const ps=['#n-p0a','#n-p0b','#n-p1a','#n-p1b'].map(s=>$(s).value).filter(Boolean);
-      if(new Set(ps).size!==ps.length){$('#n-err').textContent='Un jugador no puede estar dos veces en la mesa.';return}
+      const ns=['#n-p0a','#n-p0b','#n-p1a','#n-p1b'].map(s=>$(s).value.trim().toLowerCase()).filter(Boolean);
+      if(new Set(ns).size!==ns.length){$('#n-err').textContent='Un jugador no puede estar dos veces en la mesa.';return}
       const m=parseInt($('#n-mc').value,10)||meta;
       const g={id:uid(),date:Date.now(),meta:m,mode,hands:[],done:false,tid:pre?.tid||null,
-        teams:[0,1].map(t=>({name:$('#n-t'+t).value.trim()||['Nosotros','Ellos'][t],p:[$(`#n-p${t}a`).value,$(`#n-p${t}b`).value]}))};
+        teams:[0,1].map(t=>({name:$('#n-t'+t).value.trim()||['Nosotros','Ellos'][t],p:[pid($(`#n-p${t}a`).value),pid($(`#n-p${t}b`).value)]}))};
       S.games.push(g);S.cur=g.id;saveGame(g);saveMeta();close();location.hash='mesa';render();
     };
   });
@@ -416,23 +436,23 @@ function rTour(){
     <div style="margin-top:14px"><button class="btn alt sm" data-tdel="${esc(t.id)}">Borrar torneo</button></div></div>`}).join(''):`<div class="empty" style="margin-top:20px"><h2>Arma tu torneo</h2><p class="muted">Agrega las parejas y Forchue lleva el calendario y la tabla.</p></div>`}`;
 }
 function tourSheet(){
-  const opt=`<option value="">—</option>`+S.players.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   let n=4;
-  const pairRow=i=>`<div class="pr"><label for="tp${i}">Pareja ${i+1}</label><input type="text" id="tp${i}" maxlength="24" placeholder="Nombre de la pareja">
-    <div class="two" style="margin-top:6px"><select aria-label="Jugador 1 de la pareja ${i+1}" id="tp${i}a">${opt}</select><select aria-label="Jugador 2 de la pareja ${i+1}" id="tp${i}b">${opt}</select></div></div>`;
+  const pairRow=i=>`<div class="pr"><label for="tp${i}">Pareja ${i+1}</label><input type="text" id="tp${i}" maxlength="40" placeholder="Se llena con los nombres">
+    <div class="two" style="margin-top:6px"><input type="text" list="n-pl" placeholder="Jugador 1" aria-label="Jugador 1 de la pareja ${i+1}" id="tp${i}a" maxlength="20" autocapitalize="words" autocomplete="off"><input type="text" list="n-pl" placeholder="Jugador 2" aria-label="Jugador 2 de la pareja ${i+1}" id="tp${i}b" maxlength="20" autocapitalize="words" autocomplete="off"></div></div>`;
   open(`<h2>Nuevo torneo</h2><label for="t-n">Nombre</label><input type="text" id="t-n" maxlength="40" placeholder="Ej. Torneo del colmado">
-    <div id="t-ps">${[0,1,2,3].map(pairRow).join('')}</div>
+    <div id="t-ps">${[0,1,2,3].map(pairRow).join('')}</div>${plist()}
     <button class="btn alt sm" style="margin-top:12px;background:#e6dcc3;color:#1a1a1a;border:0" id="t-add">Agregar pareja</button>
     <div class="err" id="t-err"></div>
     <div class="foot"><button class="btn alt" id="t-x">Cancelar</button><button class="btn" id="t-ok">Crear</button></div>`,()=>{
-    $('#t-add').onclick=()=>{$('#t-ps').insertAdjacentHTML('beforeend',pairRow(n++))};
+    const ap=i=>autoPair([['#tp'+i,'#tp'+i+'a','#tp'+i+'b','']]);[0,1,2,3].forEach(ap);
+    $('#t-add').onclick=()=>{$('#t-ps').insertAdjacentHTML('beforeend',pairRow(n));ap(n);n++};
     $('#t-x').onclick=close;
     $('#t-ok').onclick=()=>{
-      const pairs=[];for(let i=0;i<n;i++){const nm=$('#tp'+i).value.trim(),p=[$(`#tp${i}a`).value,$(`#tp${i}b`).value];
-        if(nm||p[0]||p[1])pairs.push({name:nm||[pname(p[0]),pname(p[1])].filter(x=>x!=='—').join(' y ')||'Pareja '+(i+1),p})}
+      const pairs=[];for(let i=0;i<n;i++){const nm=$('#tp'+i).value.trim(),a=$(`#tp${i}a`).value,b=$(`#tp${i}b`).value;
+        if(nm||a.trim()||b.trim())pairs.push({name:nm||joinNames(a,b)||'Pareja '+(i+1),p:[pid(a),pid(b)]})}
       if(pairs.length<2){$('#t-err').textContent='Hacen falta al menos dos parejas.';return}
       const t={id:uid(),name:$('#t-n').value.trim()||'Torneo',pairs,date:Date.now()};
-      S.tours.push(t);saveTour(t);close();render();
+      S.tours.push(t);saveTour(t);saveMeta();close();render();
     };
   });
 }
