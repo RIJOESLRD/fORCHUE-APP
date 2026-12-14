@@ -54,7 +54,7 @@ main.wrap{padding-top:28px;padding-bottom:max(60px,env(safe-area-inset-bottom))}
 .prog{height:8px;background:#d9cfb5;border-radius:5px;overflow:hidden;margin-top:10px}
 .prog i{display:block;height:100%;background:var(--tile);border-radius:5px}
 .half.lead .prog i{background:var(--red)}
-.pips{position:absolute;inset:12px auto auto 12px;display:grid;grid-template-columns:repeat(3,7px);gap:4px;opacity:.18}
+.pips{display:none;position:absolute;inset:12px auto auto 12px;display:grid;grid-template-columns:repeat(3,7px);gap:4px;opacity:.18}
 .pips b{width:7px;height:7px;border-radius:50%;background:var(--tile)}
 .mesa-top{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
 .mesa-top h1{font-size:clamp(30px,5vw,44px)}
@@ -170,9 +170,9 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
 const LS='forchue.v1';
-const VER='6';
+const VER='7';
 
-let S={settings:{meta:200,cap:25,pase:25},players:[],games:[],tours:[],cur:null};
+let S={settings:{meta:200,cap:25,pase:25,salida:25},players:[],games:[],tours:[],cur:null};
 try{const j=localStorage.getItem(LS);if(j)S=Object.assign(S,JSON.parse(j))}catch(e){}
 
 /* ---------- persistence: local + private db ---------- */
@@ -221,6 +221,8 @@ const pips=n=>`<div class="pips" aria-hidden="true">${[0,1,2,3,4,5,6,7,8].map(i=
 /* ---------- Mesa ---------- */
 const MODOS={trad:'Tradicional',full:'Con todo'};
 const full=g=>g.mode!=='trad';
+const SAL=()=>S.settings.salida??25;
+const nh=g=>g.hands.filter(h=>!h.sal).length;
 
 function rMesa(){
   const el=$('#v-mesa'),g=game();
@@ -243,7 +245,7 @@ function rMesa(){
       <div class="prog"><i style="width:${Math.min(100,s[t]/g.meta*100)}%"></i></div>
     </div>`;
   const tour=g.tid&&S.tours.find(t=>t.id===g.tid);
-  el.innerHTML=`<div class="mesa-top"><div><h1>A ${g.meta} puntos</h1><div class="muted small">${MODOS[g.mode||'full']} · ${tour?esc(tour.name)+' · ':''}Mano ${g.hands.length+(g.done?0:1)} · ${fmtDate(g.date)}</div></div>
+  el.innerHTML=`<div class="mesa-top"><div><h1>A ${g.meta} puntos</h1><div class="muted small">${MODOS[g.mode||'full']} · ${tour?esc(tour.name)+' · ':''}Mano ${nh(g)+(g.done?0:1)} · ${fmtDate(g.date)}</div></div>
     <button class="btn alt sm" id="b-new">Nueva partida</button></div>
     <div class="tile">${half(0)}<div class="bar"></div>${half(1)}<div class="pin"></div></div>
     ${g.done?`<div class="banner"><div><h2>¡${esc(g.teams[g.winner].name)} ganó ${s[g.winner]} a ${s[1-g.winner]}!${g.pollona?'<span class="pollo">Pollona</span>':''}</h2>
@@ -252,13 +254,13 @@ function rMesa(){
     <div class="actions">
       ${g.done?'':[0,1].map(t=>`<button class="btn team" data-hand="${t}"><small>Anotar a</small>${esc(g.teams[t].name)}</button>`).join('')+'<button class="btn alt" id="b-tranque">Tranque</button>'}
       <button class="btn alt" id="b-undo" ${g.hands.length?'':'disabled'}>Deshacer última</button>
-      ${g.done?'':'<button class="btn alt wide" id="b-share">Compartir marcador</button>'}
+      ${g.done?'':(full(g)?'<button class="btn alt" id="b-sal">Pase de salida</button>':'')+`<button class="btn alt ${full(g)?'':'wide'}" id="b-share">${full(g)?'Compartir':'Compartir marcador'}</button>`}
     </div>
     <div class="hands"><h2>Manos</h2>
-      ${g.hands.length?g.hands.map((h,i)=>`<div class="hand"><span class="n">${i+1}</span>
-        <div><div>${esc(g.teams[h.w]?.name||'Nadie')}</div><div class="tags">${h.tr?'<span class="tag">Tranque</span>':''}${h.cap?'<span class="tag r">Capicúa</span>':''}${h.pase?'<span class="tag r">Pase corrido</span>':''}${h.tr&&h.w<0?'<span class="tag">Empate, se repite</span>':''}</div></div>
+      ${g.hands.length?(c=>g.hands.map((h,i)=>`<div class="hand"><span class="n">${h.sal?'':++c}</span>
+        <div><div>${esc(g.teams[h.w]?.name||'Nadie')}</div><div class="tags">${h.sal?'<span class="tag r">Pase de salida</span>':''}${h.tr?'<span class="tag">Tranque</span>':''}${h.cap?'<span class="tag r">Capicúa</span>':''}${h.pase?'<span class="tag r">Pase corrido</span>':''}${h.tr&&h.w<0?'<span class="tag">Empate, se repite</span>':''}</div></div>
         <span class="pts">${h.w<0?'0':'+'+h.tot}</span>
-        <button class="x" data-del="${i}" aria-label="Borrar mano ${i+1}">×</button></div>`).reverse().join(''):'<p class="muted">Todavía no hay manos. Toca “Anotar mano” cuando alguien domine.</p>'}
+        <button class="x" data-del="${i}" aria-label="Borrar anotación ${i+1}">×</button></div>`).reverse().join(''))(0):'<p class="muted">Todavía no hay manos. Toca “Anotar a…” cuando alguien domine.</p>'}
     </div>`;
 }
 
@@ -326,6 +328,17 @@ function autoPair(ids){
     sync();
   });
 }
+function salSheet(){
+  const g=game();if(!g||g.done)return;
+  open(`<h2>Pase de salida</h2><p class="note" style="margin-top:-6px">Salió y el siguiente tuvo que pasar. ¿Qué pareja se gana los ${SAL()}?</p>
+    <div class="two" style="margin-top:14px">${[0,1].map(t=>`<button class="btn" style="min-height:72px" data-salw="${t}">${esc(g.teams[t].name)}<br><small>+${SAL()}</small></button>`).join('')}</div>
+    <div class="foot"><button class="btn alt" id="s-x">Cancelar</button></div>`,()=>{
+    $('#s-x').onclick=close;
+    panel.querySelectorAll('[data-salw]').forEach(b=>b.onclick=()=>{
+      g.hands.push({w:+b.dataset.salw,tot:SAL(),sal:true,t:Date.now()});finish(g);saveGame(g);close();render();
+      toast(g.done?'¡Se acabó la partida!':'+'+SAL()+' para '+g.teams[+b.dataset.salw].name)});
+  });
+}
 function newSheet(pre){
   const last=game()||[...S.games].reverse()[0];
   const base=pre||(last?{teams:last.teams.map(t=>({name:t.name,p:[...t.p]})),meta:last.meta,mode:last.mode}:{teams:[{name:'',p:['','']},{name:'',p:['','']}],meta:S.settings.meta});
@@ -364,7 +377,7 @@ function newSheet(pre){
 function shareText(g){
   const a=tot(g,0),b=tot(g,1);
   let t=`Forchue · Dominó a ${g.meta}\n${g.teams[0].name}: ${a}\n${g.teams[1].name}: ${b}\n`;
-  if(g.done)t+=`\nGanó ${g.teams[g.winner].name}${g.pollona?' con POLLONA':''} en ${g.hands.length} manos.`;
+  if(g.done)t+=`\nGanó ${g.teams[g.winner].name}${g.pollona?' con POLLONA':''} en ${nh(g)} manos.`;
   else t+=`\nVamos por la mano ${g.hands.length+1}.`;
   const caps=g.hands.filter(h=>h.cap).length;if(caps)t+=`\nCapicúas: ${caps}`;
   return t;
@@ -389,7 +402,7 @@ function stats(){
 }
 function rHist(){
   const done=S.games.filter(g=>g.done).reverse(),st=stats();
-  const pol=done.filter(g=>g.pollona).length,hands=done.reduce((a,g)=>a+g.hands.length,0),caps=done.reduce((a,g)=>a+g.hands.filter(h=>h.cap).length,0);
+  const pol=done.filter(g=>g.pollona).length,hands=done.reduce((a,g)=>a+nh(g),0),caps=done.reduce((a,g)=>a+g.hands.filter(h=>h.cap).length,0);
   $('#v-historial').innerHTML=`<h1 style="font-size:clamp(30px,5vw,44px);margin-bottom:18px">${done.length?`${done.length} partidas jugadas`:'Sin partidas todavía'}</h1>
     ${done.length?`<div class="stat-big"><div><b>${pol}</b>pollonas</div><div><b>${caps}</b>capicúas</div><div><b>${(hands/done.length).toFixed(1)}</b>manos por partida</div></div>`:''}
     ${st.length?`<div class="sec" style="margin-top:0"><h2>Quién gana más</h2><div class="bars">${st.map((r,i)=>`<div class="brow"><div>${esc(r.name)}</div>
@@ -467,6 +480,7 @@ function rSet(){
     <label for="a-m">Puntaje para ganar</label><input type="number" id="a-m" inputmode="numeric" min="20" value="${s.meta}">
     <label for="a-c">Bono por capicúa (modalidad Con todo)</label><input type="number" id="a-c" inputmode="numeric" min="0" value="${s.cap}">
     <label for="a-p">Bono por pase corrido (modalidad Con todo)</label><input type="number" id="a-p" inputmode="numeric" min="0" value="${s.pase}">
+    <label for="a-s">Pase de salida (modalidad Con todo)</label><input type="number" id="a-s" inputmode="numeric" min="0" value="${SAL()}">
     <p class="note">Tranque: gana la pareja con menos puntos en la mano y se lleva la suma de toda la mesa. Si empatan, la mano se repite. Pollona: ganar sin que el contrario anote.</p>
     <div class="foot"><button class="btn" id="a-ok">Guardar</button></div>
   </div>
@@ -484,7 +498,7 @@ function demo(){
   mk([id(4),id(5)],[id(6),id(7)],'La Ñapa','Los Primos',[[0,60],[0,45,1],[0,52],[0,49]],4);
   mk([id(0),id(1)],[id(4),id(5)],'Los Tígueres','La Ñapa',[[1,40],[0,33],[1,58,1],[1,27],[0,44],[1,51]],2);
   const g=mk([id(0),id(1)],[id(2),id(3)],'Los Tígueres','Los de Atrás',[[0,32],[1,41],[0,27,1],[1,18],[0,36]],0);
-  S.cur=g.id;S.settings={meta:200,cap:25,pase:25};
+  S.cur=g.id;S.settings={meta:200,cap:25,pase:25,salida:25};
   saveMeta();S.games.forEach(saveGame);render();toast('Datos de ejemplo cargados');
 }
 
@@ -505,6 +519,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='b-demo')demo();
   else if(d.hand!=null)handSheet(+d.hand);
   else if(b.id==='b-tranque')handSheet(0,'t');
+  else if(b.id==='b-sal')salSheet();
   else if(b.id==='b-share')shareSheet();
   else if(b.id==='b-undo'){const g=game();if(g&&g.hands.length){g.hands.pop();finish(g);saveGame(g);render();toast('Última mano borrada')}}
   else if(b.id==='b-rev'){const g=game();newSheet({teams:g.teams.map(t=>({name:t.name,p:[...t.p]})),meta:g.meta,mode:g.mode})}
@@ -524,7 +539,7 @@ document.addEventListener('click',e=>{
   else if(d.tdel){if(pend!==b){pend=b;b.textContent='¿Seguro?';setTimeout(()=>{if(pend===b){pend=null;render()}},2500);return}
     pend=null;S.tours=S.tours.filter(t=>t.id!==d.tdel);put('t_'+d.tdel,null);render()}
   else if(b.id==='a-ok'){const v=(id,min)=>Math.max(min,parseInt($(id).value,10)||0);
-    S.settings={meta:v('#a-m',20),cap:v('#a-c',0),pase:v('#a-p',0),mode:$('#a-mo .on')?.dataset.mo||'trad'};saveMeta();toast('Ajustes guardados')}
+    S.settings={meta:v('#a-m',20),cap:v('#a-c',0),pase:v('#a-p',0),salida:v('#a-s',0),mode:$('#a-mo .on')?.dataset.mo||'trad'};saveMeta();toast('Ajustes guardados')}
 });
 document.addEventListener('submit',e=>{if(e.target.id!=='pl-f')return;e.preventDefault();const n=$('#pl-n').value.trim();if(!n)return;
   S.players.push({id:uid(),name:n});saveMeta();render();$('#pl-n').focus()});
