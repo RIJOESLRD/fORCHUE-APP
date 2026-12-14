@@ -58,7 +58,7 @@ main.wrap{padding-top:28px;padding-bottom:max(60px,env(safe-area-inset-bottom))}
 .pips b{width:7px;height:7px;border-radius:50%;background:var(--tile)}
 .mesa-top{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
 .mesa-top h1{font-size:clamp(30px,5vw,44px)}
-.actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:28px}.actions .btn:first-child{grid-column:1/-1}
+.actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:28px}.actions .wide{grid-column:1/-1}.actions .team{min-height:72px;line-height:1.2}.actions .team small{display:block;font-size:13px;font-weight:600;opacity:.85}
 .actions .btn{min-height:56px;font-size:17px}
 .banner{background:var(--red);color:#fff;border-radius:16px;padding:18px 20px;margin-top:18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .banner h2{font-size:clamp(22px,4vw,30px)}
@@ -79,7 +79,7 @@ main.wrap{padding-top:28px;padding-bottom:max(60px,env(safe-area-inset-bottom))}
 /* Sheet */
 .sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:9;padding:12px}
 .sheet.on{display:flex}
-.panel{background:var(--ivory);color:var(--tile);border-radius:22px;width:min(560px,100%);max-height:calc(100% - 12px);overflow:auto;padding:22px 20px 20px}
+.panel{color-scheme:light;background:var(--ivory);color:var(--tile);border-radius:22px;width:min(560px,100%);max-height:calc(100% - 12px);overflow:auto;padding:22px 20px 20px}
 .panel h2{font-size:26px;margin-bottom:14px}
 .panel label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 .panel input[type=text],.panel input[type=number],.panel select{width:100%;font-size:16px;padding:12px;border:2px solid #cfc3a6;border-radius:10px;background:#fff;color:var(--tile);min-height:48px}
@@ -87,7 +87,7 @@ main.wrap{padding-top:28px;padding-bottom:max(60px,env(safe-area-inset-bottom))}
 .seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;background:#e6dcc3;padding:5px;border-radius:12px}
 .seg button{border:0;background:none;border-radius:9px;padding:10px 6px;min-height:46px;font-weight:700;color:#5b5446;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seg button.on{background:var(--bg);color:#fff}
-.chk{display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #cfc3a6;border-radius:10px;margin-top:8px;min-height:48px;font-weight:600;cursor:pointer;background:#fff}
+.panel .chk{display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #cfc3a6;border-radius:10px;margin-top:8px;min-height:48px;font-weight:600;cursor:pointer;background:#fff}
 .chk input{width:22px;height:22px;accent-color:var(--red)}
 .chk span{margin-left:auto;color:#5b5446;font-weight:400;font-size:14px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -96,7 +96,7 @@ main.wrap{padding-top:28px;padding-bottom:max(60px,env(safe-area-inset-bottom))}
 .foot{display:flex;gap:10px;margin-top:16px}
 .foot .btn{flex:1}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.quick button{border:2px solid #cfc3a6;background:#fff;border-radius:8px;min-height:40px;padding:0 12px;font-weight:700}
+.quick button{border:2px solid #cfc3a6;background:#fff;color:var(--tile);font-size:16px;border-radius:8px;min-height:40px;padding:0 12px;font-weight:700}
 .note{font-size:13px;color:#5b5446;margin-top:6px}
 .err{color:var(--red);font-weight:700;font-size:14px;margin-top:8px;min-height:1em}
 /* Lists, stats */
@@ -246,9 +246,9 @@ function rMesa(){
        <div>${g.pollona?'Se fueron sin anotar ni un punto.':'Que se paren los que perdieron.'}</div></div>
        <div class="row"><button class="btn ivory" id="b-share">Compartir</button><button class="btn alt" id="b-rev">Revancha</button></div></div>`:''}
     <div class="actions">
-      ${g.done?'':'<button class="btn" id="b-hand">Anotar mano</button>'}
+      ${g.done?'':[0,1].map(t=>`<button class="btn team" data-hand="${t}"><small>Anotar a</small>${esc(g.teams[t].name)}</button>`).join('')+'<button class="btn alt" id="b-tranque">Tranque</button>'}
       <button class="btn alt" id="b-undo" ${g.hands.length?'':'disabled'}>Deshacer última</button>
-      ${g.done?'':'<button class="btn alt" id="b-share">Compartir marcador</button>'}
+      ${g.done?'':'<button class="btn alt wide" id="b-share">Compartir marcador</button>'}
     </div>
     <div class="hands"><h2>Manos</h2>
       ${g.hands.length?g.hands.map((h,i)=>`<div class="hand"><span class="n">${i+1}</span>
@@ -260,22 +260,22 @@ function rMesa(){
 
 /* ---------- Sheets ---------- */
 const sheet=$('#sheet'),panel=$('#panel');
-function open(html,bind){panel.innerHTML=html;sheet.classList.add('on');bind&&bind();const f=panel.querySelector('input,select,button');f&&f.focus()}
+function open(html,bind){panel.innerHTML=html;sheet.classList.add('on');bind&&bind();const f=[...panel.querySelectorAll('input,select')].find(e=>e.offsetParent&&e.type!=='checkbox')||panel.querySelector('button');f&&f.focus()}
 function close(){sheet.classList.remove('on');panel.innerHTML='';panel.oninput=null}
 sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on'))close()});
 
-function handSheet(){
+function handSheet(w0,m0){
   const g=game();if(!g||g.done)return;
-  let w=0,mode='n';
+  let w=w0||0,mode=m0||'n';
   open(`<h2>Anotar mano</h2>
-    <label>¿Cómo terminó?</label><div class="seg" id="h-mode"><button data-m="n" class="on">Dominó</button><button data-m="t">Tranque</button></div>
-    <div id="h-n"><label>¿Quién dominó?</label><div class="seg" id="h-w"><button data-w="0" class="on">${esc(g.teams[0].name)}</button><button data-w="1">${esc(g.teams[1].name)}</button></div>
+    <label>¿Cómo terminó?</label><div class="seg" id="h-mode"><button data-m="n" class="${mode==='n'?'on':''}">Dominó</button><button data-m="t" class="${mode==='t'?'on':''}">Tranque</button></div>
+    <div id="h-n" ${mode==='t'?'hidden':''}><label>¿Quién dominó?</label><div class="seg" id="h-w"><button data-w="0" class="${w===0?'on':''}">${esc(g.teams[0].name)}</button><button data-w="1" class="${w===1?'on':''}">${esc(g.teams[1].name)}</button></div>
       <label for="h-pts">Puntos de las fichas que quedaron</label><input type="number" id="h-pts" inputmode="numeric" min="0" max="168" placeholder="Ej. 32">
       <div class="quick">${[10,15,20,25,30,40,50].map(n=>`<button type="button" data-q="${n}">${n}</button>`).join('')}</div>
       <label class="chk"><input type="checkbox" id="h-cap"> Capicúa <span>+${S.settings.cap}</span></label>
       <label class="chk"><input type="checkbox" id="h-pase"> Pase corrido <span>+${S.settings.pase}</span></label></div>
-    <div id="h-t" hidden><p class="note">Cuenta los puntos que le quedan a cada pareja. Gana la que tenga menos y se lleva todos los puntos de la mesa.</p>
+    <div id="h-t" ${mode==='t'?'':'hidden'}><p class="note">Cuenta los puntos que le quedan a cada pareja. Gana la que tenga menos y se lleva todos los puntos de la mesa.</p>
       <div class="two"><div><label for="h-a">${esc(g.teams[0].name)}</label><input type="number" id="h-a" inputmode="numeric" min="0"></div>
       <div><label for="h-b">${esc(g.teams[1].name)}</label><input type="number" id="h-b" inputmode="numeric" min="0"></div></div></div>
     <div class="total"><span id="h-lbl">Total</span><b id="h-tot">0</b></div>
@@ -471,7 +471,8 @@ document.addEventListener('click',e=>{
   const d=b.dataset;
   if(b.id==='b-new')newSheet();
   else if(b.id==='b-demo')demo();
-  else if(b.id==='b-hand')handSheet();
+  else if(d.hand!=null)handSheet(+d.hand);
+  else if(b.id==='b-tranque')handSheet(0,'t');
   else if(b.id==='b-share')shareSheet();
   else if(b.id==='b-undo'){const g=game();if(g&&g.hands.length){g.hands.pop();finish(g);saveGame(g);render();toast('Última mano borrada')}}
   else if(b.id==='b-rev'){const g=game();newSheet({teams:g.teams.map(t=>({name:t.name,p:[...t.p]})),meta:g.meta})}
